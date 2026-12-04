@@ -13,7 +13,7 @@ python -m pip install -r requirements.txt
 python app.py
 ```
 
-Open [http://127.0.0.1:5000](http://127.0.0.1:5000). The world map, year and market filters, story, and downloads work with the bundled files. Select a market and follow **Market details** to see its outline and sales for the selected year. India uses the detailed Survey of India map.
+Open https://ev-atlas-kritik.onrender.com. The world map, year and market filters, story, and downloads work with the bundled files. Select a market and follow **Market details** to see its outline and sales for the selected year. India uses the detailed Survey of India map.
 
 ## Project architecture
 
