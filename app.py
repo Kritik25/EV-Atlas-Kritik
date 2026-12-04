@@ -8,7 +8,7 @@ from flask import Flask, render_template, send_from_directory
 app = Flask(__name__)
 ROOT = Path(__file__).resolve().parent
 WORKBOOK = "EV Atlas.twbx"
-TABLEAU_PUBLIC_WORKBOOK = "https://public.tableau.com/views/EVAtlas_17963323997720"
+TABLEAU_PUBLIC_WORKBOOK = "https://public.tableau.com/views/EVAtlas_17964064509770"
 TABLEAU_PREVIEW = ROOT / "docs" / "images" / "tableau-dashboard.png"
 NUMERIC_FIELDS = {
     "year": int,
