@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="EV Atlas, a global electric car market dashboard by Kritik Pandey.">
+  <title>EV Atlas | Kritik Pandey</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+  <link rel="icon" href="{{ url_for('static', filename='img/favicon.png') }}" type="image/png">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+  <script type="module" src="{{ url_for('static', filename='js/reports.js') }}"></script>
+  {% if tableau_dashboard or tableau_story %}
+  <script type="module" src="https://public.tableau.com/javascripts/api/tableau.embedding.3.latest.min.js"></script>
+  {% endif %}
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="wordmark" href="/"><span class="brand-mark" aria-hidden="true"></span>EV Atlas</a>
+      <nav aria-label="Main navigation">
+        <a href="#dashboard">Dashboard</a><a href="#story">Story</a>
+        {% if workbook_ready or tableau_dashboard or tableau_story %}<a href="#tableau">Tableau</a>{% endif %}
+        <a href="#about">About</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="shell hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="eyebrow">Electric car market</p>
+        <h1 id="hero-title">Electric cars around the world</h1>
+        <p class="hero-description">See how electric car sales and adoption vary across countries using data from the International Energy Agency.</p>
+        <div class="hero-actions">
+          <a class="button button-primary" href="#dashboard">Explore world map <span aria-hidden="true">&darr;</span></a>
+          {% if workbook_ready %}<a class="text-link" href="{{ url_for('download_workbook') }}">Download Tableau workbook <span aria-hidden="true">&darr;</span></a>{% endif %}
+        </div>
+      </div>
+      <div class="hero-image">
+        <img src="{{ url_for('static', filename='img/electric-car.jpg') }}" width="1280" height="1080" alt="A white electric car on a road beside green hills" fetchpriority="high">
+      </div>
+    </section>
+
+    <section class="report-section report-dashboard" id="dashboard" aria-labelledby="dashboard-title">
+      <div class="shell">
+        <div class="section-heading">
+          <div>
+            <h2 id="dashboard-title">EV Market Dashboard</h2>
+            <p>Compare electric car sales, market share, and cars on the road.</p>
+          </div>
+          <a class="button button-outline" href="{{ url_for('download_data') }}">Download data <span aria-hidden="true">&darr;</span></a>
+        </div>
+        {% if tableau_dashboard %}
+        <div class="tableau-panel" id="tableau-dashboard-view" aria-label="Published Tableau dashboard">
+          <a class="text-link" href="{{ tableau_dashboard }}" target="_blank" rel="noopener">Open dashboard in Tableau Public <span aria-hidden="true">&#8599;</span></a>
+          <div class="tableau-embed" tabindex="0" role="region" aria-label="Interactive EV Market Dashboard">
+            <tableau-viz class="tableau-dashboard" src="{{ tableau_dashboard }}" toolbar="bottom" hide-tabs loading="lazy" width="100%" height="1107px" aria-label="EV Market Dashboard"></tableau-viz>
+          </div>
+        </div>
+        <h3 class="website-view-title">Website dashboard</h3>
+        {% endif %}
+        <form id="report-filters" class="report-filters">
+          <label>Year
+            <select name="year" id="filter-year">
+              {% for year in years|reverse %}<option>{{ year }}</option>{% endfor %}
+            </select>
+          </label>
+          <label>Market
+            <select name="market" id="filter-market">
+              <option value="OWID_WRL">World</option>
+              {% for name, code in countries %}<option value="{{ code }}">{{ name }}</option>{% endfor %}
+            </select>
+          </label>
+          <label>Map shows
+            <select name="metric" id="filter-metric">
+              <option value="electric_share">Electric share of new car sales</option>
+              <option value="electric_sales">Electric cars sold</option>
+            </select>
+          </label>
+          <button class="button button-outline" type="reset">Reset view</button>
+        </form>
+        <p class="result-note" id="result-note" role="status"></p>
+        <noscript><p>Enable JavaScript to use the dashboard, or download the workbook to explore it in Tableau.</p></noscript>
+
+        <article class="chart-card world-card" aria-labelledby="map-title">
+          <div class="map-heading">
+            <div>
+              <h3 id="map-title">World map</h3>
+              <p id="map-subtitle">Select a country on the map or in the Market menu.</p>
+            </div>
+            <div class="map-actions">
+              <a class="text-link" href="#market-detail">Market details <span aria-hidden="true">&darr;</span></a>
+              <button class="button button-outline" id="select-india" type="button">Show India</button>
+            </div>
+          </div>
+          <div id="world-map" data-source="{{ url_for('static', filename='world-map.json') }}">
+            <p id="map-loading">Loading world map…</p>
+          </div>
+          <ul id="map-legend" aria-label="Map color legend"></ul>
+          <p class="map-credit">Boundary data from Natural Earth’s India perspective. Gray indicates unavailable data.</p>
+        </article>
+
+        <div class="kpis" aria-label="Selected market metrics">
+          <div><span>Electric cars sold</span><strong id="total-sales">—</strong></div>
+          <div><span>Share of new car sales</span><strong id="sales-share">—</strong></div>
+          <div><span>Electric cars on the road</span><strong id="electric-stock">—</strong></div>
+          <div><span>Battery-electric share of EV sales</span><strong id="battery-share">—</strong></div>
+        </div>
+
+        <div class="chart-grid">
+          <article class="chart-card"><h3 id="trend-title">Electric car sales by year</h3><p>Up to and including the selected year.</p><ol class="bars" id="chart-years"></ol></article>
+          <article class="chart-card"><h3>Markets with the most electric car sales</h3><p>Highest reported sales in the selected year.</p><ol class="bars" id="chart-markets"></ol></article>
+          <article class="chart-card"><h3>Markets with the highest electric share</h3><p>Electric cars as a share of all new cars sold.</p><ol class="bars" id="chart-share"></ol></article>
+          <article class="chart-card"><h3 id="mix-title">Electric car sales by powertrain</h3><p>Share within electric car sales, for markets with reported data.</p><ol class="bars" id="chart-powertrain"></ol></article>
+          <article class="chart-card map-card" id="market-detail" aria-labelledby="market-detail-title">
+            <div>
+              <h3 id="market-detail-title">World</h3>
+              <strong class="map-number" id="market-detail-sales">—</strong>
+              <p id="market-detail-label">Electric cars sold worldwide.</p>
+              <div id="survey-map-credit" hidden>
+                <p class="map-credit">Source: Survey of India, Government of India, via DataMeet.</p>
+                <a class="text-link" href="https://surveyofindia.gov.in/pages/political-map-of-india">Official political map <span aria-hidden="true">&#8599;</span></a>
+              </div>
+              <p class="map-credit" id="country-map-credit">Source: Natural Earth, India perspective.</p>
+              <button class="button button-outline" id="map-extent" type="button" aria-controls="market-map-outline" hidden>Show all areas</button>
+            </div>
+            <div class="market-map">
+              <img id="survey-map" src="{{ url_for('static', filename='img/india-survey-map.png') }}" width="720" height="680"
+                   loading="lazy" alt="India's official national and state boundaries, including Jammu and Kashmir, Ladakh, and the island territories" hidden>
+              <svg id="market-map-outline" role="img" aria-label="World outline" hidden></svg>
+              <p id="market-map-status">Loading map…</p>
+            </div>
+          </article>
+        </div>
+
+      </div>
+    </section>
+
+    <section class="report-section report-story" id="story" aria-labelledby="story-title">
+      <div class="shell">
+        <div class="section-heading"><div>
+          <h2 id="story-title">EV Market Story</h2>
+          <p>Explore global sales, adoption in India, and the split between battery-electric cars and plug-in hybrids.</p>
+        </div></div>
+        {% if tableau_story %}
+        <div class="tableau-panel" id="tableau-story-view" aria-label="Published Tableau story">
+          <a class="text-link" href="{{ tableau_story }}" target="_blank" rel="noopener">Open story in Tableau Public <span aria-hidden="true">&#8599;</span></a>
+          <div class="tableau-embed" tabindex="0" role="region" aria-label="Interactive EV Market Story">
+            <tableau-viz class="tableau-story" src="{{ tableau_story }}" toolbar="bottom" hide-tabs loading="lazy" width="1260px" height="1287px" aria-label="EV Market Story"></tableau-viz>
+          </div>
+        </div>
+        <h3 class="website-view-title">Website story</h3>
+        {% endif %}
+        <div class="story-controls" hidden aria-label="Story chapters">
+          <button class="button button-outline" type="button" data-chapter="global" aria-pressed="true">1. Global sales</button>
+          <button class="button button-outline" type="button" data-chapter="india" aria-pressed="false">2. India</button>
+          <button class="button button-outline" type="button" data-chapter="powertrain" aria-pressed="false">3. Powertrains</button>
+        </div>
+        <article class="story-card" data-story="global">
+          <h3>How large is the global market?</h3>
+          <p id="story-global">Compare global sales and adoption in the latest year.</p>
+          <a class="text-link" href="#dashboard">See the world map <span aria-hidden="true">&uarr;</span></a>
+        </article>
+        <article class="story-card" data-story="india">
+          <h3>How is India adopting electric cars?</h3>
+          <p id="story-india">Look at electric car sales and their share of the new car market.</p>
+          <a class="text-link" href="#market-detail" id="story-india-map">See the India map <span aria-hidden="true">&uarr;</span></a>
+        </article>
+        <article class="story-card" data-story="powertrain">
+          <h3>How many electric cars are fully battery-electric?</h3>
+          <p id="story-powertrain">Compare battery-electric cars and plug-in hybrids.</p>
+          <a class="text-link" href="#chart-powertrain">See the powertrain split <span aria-hidden="true">&uarr;</span></a>
+        </article>
+      </div>
+    </section>
+
+    {% if workbook_ready or tableau_dashboard or tableau_story %}
+    <section class="report-section tableau-showcase" id="tableau" aria-labelledby="tableau-title">
+      <div class="shell">
+        <div class="section-heading">
+          <div>
+            <h2 id="tableau-title">Tableau</h2>
+            {% if workbook_ready %}
+            <p>Open the workbook in Tableau Public or Tableau Desktop to use the Year and Market controls and explore the story.</p>
+            {% endif %}
+          </div>
+          {% if workbook_ready %}
+          <a class="button button-primary" href="{{ url_for('download_workbook') }}">Download Tableau workbook <span aria-hidden="true">&darr;</span></a>
+          {% endif %}
+        </div>
+        {% if tableau_dashboard or tableau_story %}
+        <div class="tableau-actions">
+          {% if tableau_dashboard %}<a class="text-link" href="#tableau-dashboard-view">View live Tableau dashboard <span aria-hidden="true">&uarr;</span></a>{% endif %}
+          {% if tableau_story %}<a class="text-link" href="#tableau-story-view">View live Tableau story <span aria-hidden="true">&uarr;</span></a>{% endif %}
+        </div>
+        {% endif %}
+        {% if tableau_preview_ready and not tableau_dashboard %}
+        <figure class="tableau-preview">
+          <img src="{{ url_for('tableau_preview') }}" width="1152" height="648" loading="lazy"
+               alt="EV Atlas in Tableau Public showing the 2024 global dashboard and sales by country">
+          <figcaption>EV Market Dashboard in Tableau Public</figcaption>
+        </figure>
+        {% endif %}
+      </div>
+    </section>
+    {% endif %}
+
+    <section class="about" id="about" aria-labelledby="about-title">
+      <div class="shell about-inner">
+        <h2 id="about-title">About EV Atlas</h2>
+        <div>
+          <p><strong>Created by Kritik Pandey</strong></p>
+          <p>This college project uses International Energy Agency data compiled by Our World in Data. Electric cars include battery-electric cars and plug-in hybrids. Country figures refer to the market where cars were sold.</p>
+          <p><a class="text-link" href="https://ourworldindata.org/electric-car-sales">View the data source <span aria-hidden="true">&#8599;</span></a></p>
+          {% if workbook_ready %}<a class="text-link" href="{{ url_for('download_workbook') }}">Download the editable Tableau workbook <span aria-hidden="true">&darr;</span></a>{% endif %}
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="shell footer-inner">
+      <p>EV Atlas · Created by Kritik Pandey</p>
+      <p>Photo via <a href="https://images.unsplash.com/photo-1560958089-b8a1929cea89">Unsplash</a></p>
+    </div>
+  </footer>
+  <script type="application/json" id="ev-dataset">{{ data | tojson }}</script>
+</body>
+</html>
